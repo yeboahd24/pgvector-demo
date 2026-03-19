@@ -1,0 +1,31 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: pgvector_demo
+    ports:
+      - "5433:5432" # expose for local psql / DBeaver access
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    restart: on-failure
+    env_file: .env
+    environment:
+      # Overrides whatever is in .env so the app always hits the compose db.
+      DATABASE_URL: postgres://postgres:postgres@db:5432/pgvector_demo?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy # wait for postgres to be ready
+
+volumes:
+  pgdata:
